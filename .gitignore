@@ -1,0 +1,9 @@
+# Python cache and virtual environments
+__pycache__/
+*.pyc
+venv/
+.venv/
+
+# Local test dataset and generated embeddings
+embeddings.pkl
+dataset/
