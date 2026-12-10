@@ -1,5 +1,7 @@
 import cv2
+
 from face_detection import detect_faces, draw_faces
+
 for name in ["single.jpg", "group.jpg"]:
     img = cv2.imread(name)
     if img is None:

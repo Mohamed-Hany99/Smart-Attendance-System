@@ -1,5 +1,7 @@
 import os
+
 import cv2
+
 from face_detection import detect_faces, draw_faces
 
 FOLDER = "test_images"
