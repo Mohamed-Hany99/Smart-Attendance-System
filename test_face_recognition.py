@@ -7,14 +7,11 @@ from face_recognition import (
 )
 
 embeddings_db = build_embeddings_db()
-print("Saved students:", list(embeddings_db.keys()))
-
 embeddings_db = load_embeddings()
-for sid, info in embeddings_db.items():
-    print(f" - {sid}: {info['name']} ({info['department']}) | images={info['num_images']}")
+print(f"Loaded {len(embeddings_db)} students from embeddings.pkl")
 
 
-for name in ["single.jpg", "group.jpg"]:
+for name in ["true.jpg", "group.jpg"]:
     img = cv2.imread(name)
     if img is None:
         print("Image not found:", name)

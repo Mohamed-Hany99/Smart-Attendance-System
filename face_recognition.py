@@ -1,6 +1,6 @@
+import json
 import os
 import pickle
-import sqlite3
 import cv2
 import numpy as np
 
@@ -9,9 +9,8 @@ from face_detection import detect_faces
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 SFACE_MODEL_PATH = os.path.join(BASE_DIR, "models", "face_recognition_sface_2021dec.onnx")
 DEFAULT_DATASET_DIR = os.path.join(BASE_DIR, "dataset", "students")
-DEFAULT_DB_PATH = os.path.join(BASE_DIR, "students.db")
 DEFAULT_EMBEDDINGS_PATH = os.path.join(BASE_DIR, "embeddings.pkl")
-DEFAULT_THRESHOLD = 0.40
+DEFAULT_THRESHOLD = 0.55
 
 _recognizer = None
 
@@ -41,28 +40,6 @@ def get_embedding(face_img):
     return embedding
 
 
-def _load_students_info(db_path=DEFAULT_DB_PATH):
-    students = {}
-    if not os.path.exists(db_path):
-        return students
-
-    conn = sqlite3.connect(db_path)
-    try:
-        cursor = conn.cursor()
-        rows = cursor.execute(
-            "SELECT student_id, name, department FROM students"
-        ).fetchall()
-        for student_id, name, department in rows:
-            students[str(student_id)] = {
-                "name": name,
-                "department": department,
-            }
-    finally:
-        conn.close()
-
-    return students
-
-
 def save_embeddings(embeddings_db, save_path=DEFAULT_EMBEDDINGS_PATH):
     with open(save_path, "wb") as f:
         pickle.dump(embeddings_db, f)
@@ -77,26 +54,34 @@ def load_embeddings(load_path=DEFAULT_EMBEDDINGS_PATH):
 
 def build_embeddings_db(
     dataset_dir=DEFAULT_DATASET_DIR,
-    db_path=DEFAULT_DB_PATH,
     save_path=DEFAULT_EMBEDDINGS_PATH,
 ):
     if not os.path.exists(dataset_dir):
         raise FileNotFoundError(f"Dataset folder not found at: {dataset_dir}")
 
-    students_info = _load_students_info(db_path)
     embeddings_db = {}
 
-    for student_id in sorted(os.listdir(dataset_dir)):
-        student_folder = os.path.join(dataset_dir, student_id)
-        if not os.path.isdir(student_folder):
+    for folder_name in sorted(os.listdir(dataset_dir)):
+        student_folder = os.path.join(dataset_dir, folder_name)
+        info_path = os.path.join(student_folder, "info.json")
+        images_dir = os.path.join(student_folder, "images")
+
+        if not (os.path.isdir(images_dir) and os.path.exists(info_path)):
             continue
 
+        with open(info_path, "r", encoding="utf-8") as f:
+            info = json.load(f)
+
+        student_id = str(info["student_id"])
+        name = info["name"]
+        department = info["department"]
+
         student_embeddings = []
-        for filename in sorted(os.listdir(student_folder)):
+        for filename in sorted(os.listdir(images_dir)):
             if not filename.lower().endswith((".jpg", ".jpeg", ".png")):
                 continue
 
-            img_path = os.path.join(student_folder, filename)
+            img_path = os.path.join(images_dir, filename)
             img = cv2.imread(img_path)
             if img is None:
                 continue
@@ -111,7 +96,7 @@ def build_embeddings_db(
                 student_embeddings.append(emb)
 
         if not student_embeddings:
-            print(f"[WARN] No valid face images for student '{student_id}'")
+            print(f"[WARN] No valid face images for student '{name}' ({student_id})")
             continue
 
         mean_emb = np.mean(student_embeddings, axis=0).astype(np.float32)
@@ -119,11 +104,10 @@ def build_embeddings_db(
         if norm > 0:
             mean_emb = mean_emb / norm
 
-        info = students_info.get(student_id, {"name": student_id, "department": ""})
         embeddings_db[student_id] = {
             "embedding": mean_emb,
-            "name": info["name"],
-            "department": info["department"],
+            "name": name,
+            "department": department,
             "num_images": len(student_embeddings),
         }
 

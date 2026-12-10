@@ -4,6 +4,5 @@ __pycache__/
 venv/
 .venv/
 
-# Local test dataset and generated embeddings
+# Generated embeddings
 embeddings.pkl
-dataset/
